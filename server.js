@@ -1,0 +1,108 @@
+'use strict';
+
+const express = require('express');
+const { Client } = require('pg');
+const seeder = require('./seed');
+
+// Constants
+const PORT = 3000;
+const HOST = '0.0.0.0';
+
+const db = new Client({
+  host: 'db',
+  port: 5432,
+  user: 'user',
+  password: 'pass',
+  database: 'actifai',
+});
+
+async function start() {
+  // Seed the database
+  await seeder.seedDatabase();
+
+  await db.connect();
+
+  // App
+  const app = express();
+  app.use(express.json());
+
+  // Health check
+  app.get('/health', (req, res) => {
+    res.send('Hello World');
+  });
+
+  // Write your endpoints here
+
+  app.get('/users', async (req, res) => {
+    const result = await db.query('SELECT * FROM users ORDER BY id LIMIT 5');
+    res.json(result.rows);
+  });
+
+  app.get('/groups', async (req, res) => {
+    const result = await db.query('SELECT * FROM groups ORDER BY id LIMIT 5');
+    res.json(result.rows);
+  });
+
+  app.get('/user-groups', async (req, res) => {
+    const result = await db.query('SELECT * FROM user_groups LIMIT 5');
+    res.json(result.rows);
+  });
+
+  app.get('/sales', async (req, res) => {
+    const result = await db.query('SELECT * FROM sales ORDER BY id LIMIT 5');
+    res.json(result.rows);
+  });
+
+  app.get('/sales/timeseries', async (req, res) => {
+    const { user_id, group_id, start, end } = req.query;
+
+    const params = [];
+    const conditions = [];
+    let join = '';
+
+    if (group_id) {
+      params.push(parseInt(group_id, 10));
+      join = `JOIN user_groups ug ON sales.user_id = ug.user_id`;
+      conditions.push(`ug.group_id = $${params.length}`);
+    } else if (user_id) {
+      params.push(parseInt(user_id, 10));
+      conditions.push(`sales.user_id = $${params.length}`);
+    }
+
+    if (start) {
+      params.push(start + '-01');
+      conditions.push(`sales.date >= $${params.length}`);
+    }
+
+    if (end) {
+      // exclusive upper bound: first day of the month after `end`
+      const [year, month] = end.split('-').map(Number);
+      const nextMonth = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`;
+      params.push(nextMonth);
+      conditions.push(`sales.date < $${params.length}`);
+    }
+
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const sql = `
+      SELECT
+        TO_CHAR(DATE_TRUNC('month', sales.date), 'YYYY-MM') AS month,
+        SUM(sales.amount)            AS total_revenue,
+        ROUND(AVG(sales.amount))     AS average_revenue,
+        COUNT(*)                     AS sale_count
+      FROM sales
+      ${join}
+      ${where}
+      GROUP BY 1
+      ORDER BY 1
+    `;
+
+    const result = await db.query(sql, params);
+    res.json(result.rows);
+  });
+
+  app.listen(PORT, HOST);
+  console.log(`Server is running on http://${HOST}:${PORT}`);
+}
+
+start();
