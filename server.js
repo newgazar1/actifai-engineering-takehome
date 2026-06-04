@@ -44,7 +44,28 @@ async function start() {
   });
 
   app.get('/user-groups', async (req, res) => {
-    const result = await db.query('SELECT * FROM user_groups LIMIT 5');
+    const { user_id, group_id, limit = 5 } = req.query;
+    const params = [];
+    const conditions = [];
+
+    if (user_id) {
+      params.push(parseInt(user_id, 10));
+      conditions.push(`user_id = $${params.length}`);
+    }
+
+    if (group_id) {
+      params.push(parseInt(group_id, 10));
+      conditions.push(`group_id = $${params.length}`);
+    }
+
+    params.push(parseInt(limit, 10) || 5);
+    let where = '';
+    if (conditions.length) {
+      where = `WHERE ${conditions.join(' AND ')}`;
+    }
+    const sql = `SELECT * FROM user_groups ${where} LIMIT $${params.length}`;
+
+    const result = await db.query(sql, params);
     res.json(result.rows);
   });
 
