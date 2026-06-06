@@ -156,6 +156,40 @@ async function start() {
     res.json(result.rows);
   });
 
+  // Returns users ranked by number of sales transactions descending. Defaults to 5 results.
+  app.get('/sales/most-frequent-users', async (req, res) => {
+    const { limit = 5 } = req.query;
+    const result = await db.query(
+      `SELECT user_id, COUNT(*) AS sale_count
+       FROM sales
+       GROUP BY user_id
+       ORDER BY sale_count DESC
+       LIMIT $1`,
+      [parseInt(limit, 10) || 5]
+    );
+    res.json(result.rows);
+  });
+
+  // Returns the most expensive sales records ordered by amount descending. Defaults to 5 results.
+  app.get('/sales/top', async (req, res) => {
+    const { limit = 5 } = req.query;
+    const result = await db.query(
+      'SELECT * FROM sales ORDER BY amount DESC LIMIT $1',
+      [parseInt(limit, 10) || 5]
+    );
+    res.json(result.rows);
+  });
+
+  // Returns the least expensive sales records ordered by amount ascending. Defaults to 5 results.
+  app.get('/sales/bottom', async (req, res) => {
+    const { limit = 5 } = req.query;
+    const result = await db.query(
+      'SELECT * FROM sales ORDER BY amount ASC LIMIT $1',
+      [parseInt(limit, 10) || 5]
+    );
+    res.json(result.rows);
+  });
+
   // Returns monthly revenue aggregates (total, average, count) optionally scoped to a user or group and filtered by start/end month (YYYY-MM).
   app.get('/sales/timeseries', async (req, res) => {
     const { user_id, group_id, start, end } = req.query;
