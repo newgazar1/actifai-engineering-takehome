@@ -34,6 +34,7 @@ async function start() {
 
   // Write your endpoints here
 
+  // Returns users filtered by comma-separated id, name, and/or role. Defaults to 5 results.
   app.get('/users', async (req, res) => {
     const { id, name, role, limit = 5 } = req.query;
     const params = [];
@@ -64,6 +65,7 @@ async function start() {
     res.json(result.rows);
   });
 
+  // Returns groups filtered by comma-separated id and/or name. Defaults to 5 results.
   app.get('/groups', async (req, res) => {
     const { id, name, limit = 5 } = req.query;
     const params = [];
@@ -90,6 +92,7 @@ async function start() {
     res.json(result.rows);
   });
 
+  // Returns user-group memberships filtered by comma-separated user_id and/or group_id. Defaults to 5 results.
   app.get('/user-groups', async (req, res) => {
     const { user_id, group_id, limit = 5 } = req.query;
     const params = [];
@@ -116,6 +119,7 @@ async function start() {
     res.json(result.rows);
   });
 
+  // Returns sales records filtered by comma-separated id, user_id, amount, and/or date. Defaults to 5 results.
   app.get('/sales', async (req, res) => {
     const { id, user_id, amount, date, limit = 5 } = req.query;
     const params = [];
@@ -152,6 +156,7 @@ async function start() {
     res.json(result.rows);
   });
 
+  // Returns monthly revenue aggregates (total, average, count) optionally scoped to a user or group and filtered by start/end month (YYYY-MM).
   app.get('/sales/timeseries', async (req, res) => {
     const { user_id, group_id, start, end } = req.query;
 
