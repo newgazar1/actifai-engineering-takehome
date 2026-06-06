@@ -20,6 +20,7 @@ async function start() {
   // Seed the database
   await seeder.seedDatabase();
 
+  // Connect to db
   await db.connect();
 
   // App
@@ -34,7 +35,32 @@ async function start() {
   // Write your endpoints here
 
   app.get('/users', async (req, res) => {
-    const result = await db.query('SELECT * FROM users ORDER BY id LIMIT 5');
+    const { id, name, role, limit = 5 } = req.query;
+    const params = [];
+    const conditions = [];
+
+    if (id) {
+      params.push(parseInt(id, 10));
+      conditions.push(`id = $${params.length}`);
+    }
+
+    if (name) {
+      params.push(name);
+      conditions.push(`name = $${params.length}`);
+    }
+
+    if (role) {
+      params.push(role);
+      conditions.push(`role = $${params.length}`);
+    }
+
+    params.push(parseInt(limit, 10) || 5);
+    let where = '';
+    if (conditions.length) {
+      where = `WHERE ${conditions.join(' AND ')}`;
+    }
+    const sql = `SELECT * FROM users ${where} ORDER BY id LIMIT $${params.length}`;
+    const result = await db.query(sql, params);
     res.json(result.rows);
   });
 
