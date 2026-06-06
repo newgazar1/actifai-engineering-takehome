@@ -40,18 +40,18 @@ async function start() {
     const conditions = [];
 
     if (id) {
-      params.push(parseInt(id, 10));
-      conditions.push(`id = $${params.length}`);
+      params.push(id.split(',').map(Number));
+      conditions.push(`id = ANY($${params.length})`);
     }
 
     if (name) {
-      params.push(name);
-      conditions.push(`name = $${params.length}`);
+      params.push(name.split(','));
+      conditions.push(`name = ANY($${params.length})`);
     }
 
     if (role) {
-      params.push(role);
-      conditions.push(`role = $${params.length}`);
+      params.push(role.split(','));
+      conditions.push(`role = ANY($${params.length})`);
     }
 
     params.push(parseInt(limit, 10) || 5);
@@ -70,13 +70,13 @@ async function start() {
     const conditions = [];
 
     if (id) {
-      params.push(parseInt(id, 10));
-      conditions.push(`id = $${params.length}`);
+      params.push(id.split(',').map(Number));
+      conditions.push(`id = ANY($${params.length})`);
     }
 
     if (name) {
-      params.push(name);
-      conditions.push(`name = $${params.length}`);
+      params.push(name.split(','));
+      conditions.push(`name = ANY($${params.length})`);
     }
 
     params.push(parseInt(limit, 10) || 5);
@@ -96,13 +96,13 @@ async function start() {
     const conditions = [];
 
     if (user_id) {
-      params.push(parseInt(user_id, 10));
-      conditions.push(`user_id = $${params.length}`);
+      params.push(user_id.split(',').map(Number));
+      conditions.push(`user_id = ANY($${params.length})`);
     }
 
     if (group_id) {
-      params.push(parseInt(group_id, 10));
-      conditions.push(`group_id = $${params.length}`);
+      params.push(group_id.split(',').map(Number));
+      conditions.push(`group_id = ANY($${params.length})`);
     }
 
     params.push(parseInt(limit, 10) || 5);
@@ -117,7 +117,38 @@ async function start() {
   });
 
   app.get('/sales', async (req, res) => {
-    const result = await db.query('SELECT * FROM sales ORDER BY id LIMIT 5');
+    const { id, user_id, amount, date, limit = 5 } = req.query;
+    const params = [];
+    const conditions = [];
+
+    if (id) {
+      params.push(id.split(',').map(Number));
+      conditions.push(`id = ANY($${params.length})`);
+    }
+
+    if (user_id) {
+      params.push(user_id.split(',').map(Number));
+      conditions.push(`user_id = ANY($${params.length})`);
+    }
+
+    if (amount) {
+      params.push(amount.split(',').map(Number));
+      conditions.push(`amount = ANY($${params.length})`);
+    }
+
+    if (date) {
+      params.push(date.split(','));
+      conditions.push(`date = ANY($${params.length})`);
+    }
+
+    params.push(parseInt(limit, 10) || 5);
+    let where = '';
+    if (conditions.length) {
+      where = `WHERE ${conditions.join(' AND ')}`;
+    }
+    const sql = `SELECT * FROM sales ${where} ORDER BY id LIMIT $${params.length}`;
+
+    const result = await db.query(sql, params);
     res.json(result.rows);
   });
 
