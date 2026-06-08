@@ -11,7 +11,6 @@ const HOST = '0.0.0.0';
 
 function createApp(db) {
   const app = express();
-  app.use(express.json());
 
   // Health check
   app.get('/health', (req, res) => {
