@@ -255,8 +255,8 @@ async function start() {
     }
 
     if (role) {
-      params.push(role);
-      conditions.push(`u.role = $${params.length}`);
+      params.push(role.split(','));
+      conditions.push(`u.role = ANY($${params.length})`);
     }
 
     if (start) {
