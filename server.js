@@ -388,6 +388,57 @@ async function start() {
     }
   );
 
+  // Returns one row per role with total_revenue, average_revenue, sale_count, agent_count, and pct_of_total.
+  // Only roles that have at least one sale in the filtered period are returned.
+  // Optional filters: start (YYYY-MM), end (YYYY-MM).
+  app.get('/analytics/roles/summary',
+    validate(
+      {
+        start: { type: 'month' },
+        end:   { type: 'month' },
+      },
+      [startBeforeEnd]
+    ),
+    async (req, res) => {
+      const { start, end } = req.validated;
+      const params = [];
+      const conditions = [];
+
+      if (start) {
+        params.push(start + '-01');
+        conditions.push(`s.date >= $${params.length}`);
+      }
+      if (end) {
+        const [year, month] = end.split('-').map(Number);
+        const nextMonth = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`;
+        params.push(nextMonth);
+        conditions.push(`s.date < $${params.length}`);
+      }
+
+      const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+
+      const sql = `
+        SELECT
+          u.role,
+          SUM(s.amount)                                                          AS total_revenue,
+          ROUND(AVG(s.amount))                                                   AS average_revenue,
+          COUNT(s.id)                                                            AS sale_count,
+          COUNT(DISTINCT u.id)                                                   AS agent_count,
+          ROUND(
+            SUM(s.amount)::numeric / SUM(SUM(s.amount)) OVER () * 100, 1
+          )                                                                      AS pct_of_total
+        FROM users u
+        JOIN sales s ON s.user_id = u.id
+        ${where}
+        GROUP BY u.role
+        ORDER BY total_revenue DESC
+      `;
+
+      const result = await db.query(sql, params);
+      res.json(result.rows);
+    }
+  );
+
   app.listen(PORT, HOST);
   console.log(`Server is running on http://${HOST}:${PORT}`);
 }

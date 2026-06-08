@@ -23,6 +23,7 @@ A Node.js/Express REST API backed by PostgreSQL, running in Docker. The domain m
 ```
 actifai-engineering-takehome/
 ├── server.js            # Express app — all HTTP endpoints defined here
+├── validate.js          # Input validation middleware (types, cross-field rules)
 ├── seed.js              # DB seeder — creates tables and inserts seed data on first boot
 ├── seedUsers.sql        # 20 sample users (name, role)
 ├── seedGroups.sql       # 3 groups (Northeast, West Coast, Digital Sales Team)
@@ -32,7 +33,6 @@ actifai-engineering-takehome/
 ├── Dockerfile_api       # Docker image for the API (Node 16)
 ├── docker-compose.yml   # Orchestrates api + db containers
 ├── DOCS.md              # Project setup and DB schema reference
-├── ANALYTICS_PLAN.MD    # Planned analytics endpoints (not yet implemented)
 └── README.md            # Original assignment brief
 ```
 
@@ -73,24 +73,29 @@ actifai-engineering-takehome/
 
 ### Core / Lookup
 
-| Method | Path          | Query Params                          | Notes |
-|--------|---------------|---------------------------------------|-------|
-| GET    | `/health`     | —                                     | Returns `Hello World` |
-| GET    | `/users`      | `id`, `name`, `role`, `limit` (def 5) | Comma-separated filters, `ANY($n)` matching |
-| GET    | `/groups`     | `id`, `name`, `limit` (def 5)         | Comma-separated filters |
-| GET    | `/user-groups`| `user_id`, `group_id`, `limit` (def 5)| Join table lookup |
-| GET    | `/sales`      | `id`, `user_id`, `amount`, `date`, `limit` (def 5) | Comma-separated filters |
+| Method | Path           | Query Params                                                   | Notes |
+|--------|----------------|----------------------------------------------------------------|-------|
+| GET    | `/health`      | —                                                              | Returns `Hello World` |
+| GET    | `/users`       | `id`, `name`, `role`, `limit` (def 5)                         | Comma-separated filters, `ANY($n)` matching |
+| GET    | `/groups`      | `id`, `name`, `limit` (def 5)                                  | Comma-separated filters |
+| GET    | `/user-groups` | `user_id`, `group_id`, `limit` (def 5)                        | Join table lookup |
+| GET    | `/sales`       | `id`, `user_id`, `amount`, `date`, `limit` (def 5)            | Comma-separated filters |
 
-### Sales Analytics
+### Simple Sales Analytics
 
-| Method | Path                       | Query Params           | Notes |
-|--------|----------------------------|------------------------|-------|
-| GET    | `/sales/top`               | `limit` (def 5)        | Highest-value sales, ordered by `amount DESC` |
-| GET    | `/sales/bottom`            | `limit` (def 5)        | Lowest-value sales, ordered by `amount ASC` |
-| GET    | `/sales/most-frequent-users` | `limit` (def 5)      | Users ranked by transaction count |
-| GET    | `/sales/timeseries`        | `user_id`, `group_id`, `start` (YYYY-MM), `end` (YYYY-MM) | **Core analytics endpoint** — monthly aggregates |
+| Method | Path                          | Query Params      | Notes |
+|--------|-------------------------------|-------------------|-------|
+| GET    | `/sales/top`                  | `limit` (def 5)   | Highest-value sales, ordered by `amount DESC` |
+| GET    | `/sales/bottom`               | `limit` (def 5)   | Lowest-value sales, ordered by `amount ASC` |
+| GET    | `/sales/most-frequent-users`  | `limit` (def 5)   | Users ranked by transaction count |
 
-### `/sales/timeseries` Response Shape
+### Time Series
+
+| Method | Path                   | Query Params                                                                              | Notes |
+|--------|------------------------|-------------------------------------------------------------------------------------------|-------|
+| GET    | `/sales/timeseries`    | `user_id`, `group_id`, `start` (YYYY-MM), `end` (YYYY-MM)                                | Monthly aggregates; `user_id` and `group_id` are mutually exclusive |
+
+#### `/sales/timeseries` Response Shape
 
 ```json
 [
@@ -105,23 +110,62 @@ actifai-engineering-takehome/
 
 Scoping: if `group_id` is passed, JOINs `user_groups` to filter by group. If `user_id` is passed instead, filters directly on `sales.user_id`. `start`/`end` translate to inclusive month boundaries using `DATE_TRUNC`.
 
+### Advanced Analytics
+
+| Method | Path                        | Query Params                                         | Notes |
+|--------|-----------------------------|------------------------------------------------------|-------|
+| GET    | `/analytics/users/summary`  | `group_id`, `role`, `start`, `end`, `limit`          | One row per user: `total_revenue`, `average_revenue`, `sale_count`, `pct_of_total`, `rank` (window fn) |
+| GET    | `/analytics/groups/summary` | `start`, `end`                                       | One row per group: `total_revenue`, `average_revenue_per_sale`, `average_revenue_per_agent`, `sale_count`, `agent_count` |
+
+#### `/analytics/users/summary` Response Shape
+
+```json
+[
+  {
+    "user_id": 3,
+    "name": "Alice Smith",
+    "role": "Call Center Agent",
+    "total_revenue": "320000",
+    "average_revenue": "16000",
+    "sale_count": "20",
+    "pct_of_total": "8.4",
+    "rank": "1"
+  }
+]
+```
+
+#### `/analytics/groups/summary` Response Shape
+
+```json
+[
+  {
+    "group_id": 1,
+    "group_name": "Northeast Sales Team",
+    "total_revenue": "1200000",
+    "average_revenue_per_sale": "15000",
+    "sale_count": "80",
+    "agent_count": "8",
+    "average_revenue_per_agent": "150000"
+  }
+]
+```
+
 ---
 
-## Planned But Not Yet Implemented
+## Validation (`validate.js`)
 
-Documented in [ANALYTICS_PLAN.MD](ANALYTICS_PLAN.MD). Key proposed endpoints:
+All endpoints use a shared `validate()` middleware that parses and validates query params before the handler runs. Supported types:
 
-| Endpoint | Purpose |
-|----------|---------|
-| `GET /analytics/users/summary` | Per-user aggregate metrics with `RANK()` window function |
-| `GET /analytics/groups/summary` | Per-group metrics including `avg_revenue_per_agent` |
-| `GET /analytics/roles/summary` | Breakdown by `users.role` |
-| `GET /analytics/users/:id/timeseries` | Single-user monthly series + `cumulative_revenue` |
-| `GET /analytics/groups/:id/timeseries` | Same for a group |
-| `GET /analytics/leaderboard` | Top N agents with `pct_of_total` revenue |
-| `GET /analytics/mom-change` | Month-over-month revenue delta per user or group |
-| `GET /analytics/sales/distribution` | Histogram of sale amounts by bucket |
-| `GET /analytics/users/:id/activity` | Daily sale counts for a calendar heatmap |
+| Type             | Description |
+|------------------|-------------|
+| `positiveInt`    | Single positive integer |
+| `positiveIntList`| Comma-separated positive integers → JS array |
+| `month`          | `YYYY-MM` string |
+| `dateList`       | Comma-separated `YYYY-MM-DD` strings → JS array |
+| `stringList`     | Comma-separated strings → JS array |
+| `enumList`       | Comma-separated strings validated against an allowed-values list |
+
+Cross-field rules (e.g. `startBeforeEnd`, `mutuallyExclusive`) are passed as a second argument and run after per-param parsing. On failure, the middleware responds with `400 { error, param }`.
 
 ---
 
@@ -147,6 +191,7 @@ docker-compose up
 
 - All query params use comma-separated values mapped to `= ANY($n)` — consistent across every lookup endpoint.
 - The seeder is idempotent: it checks for the `users` table before running and is a no-op if it already exists.
-- No error handling is present for invalid query param types (e.g. non-numeric `user_id`). PostgreSQL will throw and Express will silently crash the request.
-- `amount` is stored as `INTEGER` — unclear whether it's cents or dollars; the seed data contains values ranging from ~1,000 to ~50,000.
+- `amount` is stored as `INTEGER`; seed data values range from ~1,000 to ~50,000 (likely dollars).
 - Sales data spans calendar year 2021 only.
+- `analytics/groups/summary` date filters are pushed into the `LEFT JOIN ON` clause (not `WHERE`) so groups with zero sales in the period still appear with zeroed metrics.
+- No global error handler — an invalid non-numeric param that reaches PostgreSQL will cause an unhandled rejection and a silent 500.
