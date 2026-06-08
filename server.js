@@ -240,10 +240,10 @@ async function start() {
     res.json(result.rows);
   });
 
-  // Returns one row per user with total_revenue, average_revenue, sale_count, and rank.
-  // Optional filters: start (YYYY-MM), end (YYYY-MM), group_id, role.
+  // Returns one row per user with total_revenue, average_revenue, sale_count, pct_of_total, and rank.
+  // Optional filters: start (YYYY-MM), end (YYYY-MM), group_id, role, limit.
   app.get('/analytics/users/summary', async (req, res) => {
-    const { start, end, group_id, role } = req.query;
+    const { start, end, group_id, role, limit } = req.query;
     const params = [];
     const conditions = [];
     let groupJoin = '';
@@ -272,22 +272,27 @@ async function start() {
     }
 
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+    const limitClause = limit ? `LIMIT $${params.push(parseInt(limit, 10)) && params.length}` : '';
 
     const sql = `
       SELECT
-        u.id                                              AS user_id,
+        u.id                                                             AS user_id,
         u.name,
         u.role,
-        SUM(s.amount)                                     AS total_revenue,
-        ROUND(AVG(s.amount))                              AS average_revenue,
-        COUNT(s.id)                                       AS sale_count,
-        RANK() OVER (ORDER BY SUM(s.amount) DESC)         AS rank
+        SUM(s.amount)                                                    AS total_revenue,
+        ROUND(AVG(s.amount))                                             AS average_revenue,
+        COUNT(s.id)                                                      AS sale_count,
+        ROUND(
+          SUM(s.amount)::numeric / SUM(SUM(s.amount)) OVER () * 100, 1
+        )                                                                AS pct_of_total,
+        RANK() OVER (ORDER BY SUM(s.amount) DESC)                        AS rank
       FROM users u
       JOIN sales s ON s.user_id = u.id
       ${groupJoin}
       ${where}
       GROUP BY u.id, u.name, u.role
       ORDER BY rank
+      ${limitClause}
     `;
 
     const result = await db.query(sql, params);
