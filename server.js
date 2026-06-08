@@ -205,7 +205,7 @@ async function start() {
     }
   );
 
-  // Returns monthly revenue aggregates (total, average, count) optionally scoped to a user or group and filtered by start/end month (YYYY-MM).
+  // Returns monthly revenue aggregates (total, average, count) optionally scoped to a user or group and filtered by start/end month (YYYY-MM). Scope is months for the rows.
   app.get('/sales/timeseries',
     validate(
       {
@@ -264,7 +264,7 @@ async function start() {
     }
   );
 
-  // Returns one row per user with total_revenue, average_revenue, sale_count, pct_of_total, and rank.
+  // Returns one row per user with total_revenue, average_revenue, sale_count, pct_of_total, and rank. Scope is users for the rows.
   // Optional filters: start (YYYY-MM), end (YYYY-MM), group_id, role, limit.
   app.get('/analytics/users/summary',
     validate(
@@ -336,7 +336,7 @@ async function start() {
     }
   );
 
-  // Returns one row per group with total_revenue, average_revenue_per_sale, average_revenue_per_agent, sale_count, and agent_count.
+  // Returns one row per group with total_revenue, average_revenue_per_sale, average_revenue_per_agent, sale_count, and agent_count. Scope is groups forthe rows.
   // Optional filters: start (YYYY-MM), end (YYYY-MM).
   // Date filters go in the LEFT JOIN ON clause so groups with no sales in the period still appear with zeroed metrics.
   app.get('/analytics/groups/summary',
