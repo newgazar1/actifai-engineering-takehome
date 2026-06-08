@@ -116,6 +116,7 @@ Scoping: if `group_id` is passed, JOINs `user_groups` to filter by group. If `us
 |--------|-----------------------------|------------------------------------------------------|-------|
 | GET    | `/analytics/users/summary`  | `group_id`, `role`, `start`, `end`, `limit`          | One row per user: `total_revenue`, `average_revenue`, `sale_count`, `pct_of_total`, `rank` (window fn) |
 | GET    | `/analytics/groups/summary` | `start`, `end`                                       | One row per group: `total_revenue`, `average_revenue_per_sale`, `average_revenue_per_agent`, `sale_count`, `agent_count` |
+| GET    | `/analytics/roles/summary`  | `start`, `end`                                       | One row per role: `total_revenue`, `average_revenue`, `sale_count`, `agent_count`, `pct_of_total` |
 
 #### `/analytics/users/summary` Response Shape
 
@@ -149,6 +150,23 @@ Scoping: if `group_id` is passed, JOINs `user_groups` to filter by group. If `us
   }
 ]
 ```
+
+#### `/analytics/roles/summary` Response Shape
+
+```json
+[
+  {
+    "role": "Call Center Agent",
+    "total_revenue": "2100000",
+    "average_revenue": "14700",
+    "sale_count": "143",
+    "agent_count": "10",
+    "pct_of_total": "52.3"
+  }
+]
+```
+
+Only roles with at least one sale in the filtered period are returned. `pct_of_total` is a window-function percentage across all returned roles.
 
 ---
 
