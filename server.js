@@ -9,22 +9,7 @@ const { validate, startBeforeEnd, mutuallyExclusive, ROLES } = require('./valida
 const PORT = 3000;
 const HOST = '0.0.0.0';
 
-const db = new Client({
-  host: 'db',
-  port: 5432,
-  user: 'user',
-  password: 'pass',
-  database: 'actifai',
-});
-
-async function start() {
-  // Seed the database
-  await seeder.seedDatabase();
-
-  // Connect to db
-  await db.connect();
-
-  // App
+function createApp(db) {
   const app = express();
   app.use(express.json());
 
@@ -32,8 +17,6 @@ async function start() {
   app.get('/health', (req, res) => {
     res.send('Hello World');
   });
-
-  // Write your endpoints here
 
   // Returns users filtered by comma-separated id, name, and/or role. Defaults to 5 results.
   app.get('/users',
@@ -336,7 +319,7 @@ async function start() {
     }
   );
 
-  // Returns one row per group with total_revenue, average_revenue_per_sale, average_revenue_per_agent, sale_count, and agent_count. Scope is groups forthe rows.
+  // Returns one row per group with total_revenue, average_revenue_per_sale, average_revenue_per_agent, sale_count, and agent_count. Scope is groups for the rows.
   // Optional filters: start (YYYY-MM), end (YYYY-MM).
   // Date filters go in the LEFT JOIN ON clause so groups with no sales in the period still appear with zeroed metrics.
   app.get('/analytics/groups/summary',
@@ -439,8 +422,32 @@ async function start() {
     }
   );
 
+  return app;
+}
+
+async function start() {
+  const db = new Client({
+    host: 'db',
+    port: 5432,
+    user: 'user',
+    password: 'pass',
+    database: 'actifai',
+  });
+
+  // Seed the database
+  await seeder.seedDatabase();
+
+  // Connect to db
+  await db.connect();
+
+  // App
+  const app = createApp(db);
   app.listen(PORT, HOST);
   console.log(`Server is running on http://${HOST}:${PORT}`);
 }
 
-start();
+if (require.main === module) {
+  start();
+}
+
+module.exports = { createApp };
